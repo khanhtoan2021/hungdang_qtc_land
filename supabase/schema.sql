@@ -1,0 +1,75 @@
+-- Run this in Supabase SQL Editor. Disable public sign-ups and create admin users
+-- from Supabase Dashboard > Authentication > Users.
+create extension if not exists pgcrypto;
+
+create table if not exists public.listings (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  ward text not null,
+  type text not null default 'Nhà mặt tiền',
+  address text not null default '',
+  price numeric(12,2) not null check (price >= 0),
+  area numeric(10,2) not null check (area >= 0),
+  frontage numeric(8,2) not null default 0,
+  floors integer not null default 0,
+  bed integer not null default 0,
+  bath integer not null default 0,
+  dir text not null default '',
+  legal text not null default '',
+  status text not null default 'dangban' check (status in ('dangban','dacoc','daban','tamngung')),
+  description text not null default '',
+  images text[] not null default '{}',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.customers (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  phone text not null,
+  note text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.listing_private (
+  listing_id uuid primary key references public.listings(id) on delete cascade,
+  source text not null default '',
+  note text not null default ''
+);
+
+-- Migrate old internal fields if this script is applied to an earlier table.
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='listings' and column_name='source') then
+    execute 'insert into public.listing_private (listing_id, source) select id, coalesce(source, '''') from public.listings on conflict (listing_id) do update set source=excluded.source';
+    alter table public.listings drop column source;
+  end if;
+  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='listings' and column_name='note') then
+    execute 'insert into public.listing_private (listing_id, note) select id, coalesce(note, '''') from public.listings on conflict (listing_id) do update set note=excluded.note';
+    alter table public.listings drop column note;
+  end if;
+end $$;
+
+alter table public.listings enable row level security;
+drop policy if exists "Public can read listings" on public.listings;
+create policy "Public can read listings" on public.listings for select using (true);
+drop policy if exists "Authenticated users manage listings" on public.listings;
+create policy "Authenticated users manage listings" on public.listings for all to authenticated using (true) with check (true);
+
+alter table public.customers enable row level security;
+drop policy if exists "Authenticated users manage customers" on public.customers;
+create policy "Authenticated users manage customers" on public.customers for all to authenticated using (true) with check (true);
+
+alter table public.listing_private enable row level security;
+drop policy if exists "Authenticated users manage listing private fields" on public.listing_private;
+create policy "Authenticated users manage listing private fields" on public.listing_private for all to authenticated using (true) with check (true);
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('listing-images', 'listing-images', true, 10485760, array['image/jpeg','image/png','image/webp','image/gif'])
+on conflict (id) do update set public=true, file_size_limit=10485760,
+  allowed_mime_types=array['image/jpeg','image/png','image/webp','image/gif'];
+
+drop policy if exists "Public can view listing images" on storage.objects;
+create policy "Public can view listing images" on storage.objects for select using (bucket_id='listing-images');
+drop policy if exists "Authenticated users manage listing images" on storage.objects;
+create policy "Authenticated users manage listing images" on storage.objects for all to authenticated
+  using (bucket_id='listing-images') with check (bucket_id='listing-images');
