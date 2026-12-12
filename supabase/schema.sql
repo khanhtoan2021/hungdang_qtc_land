@@ -71,11 +71,18 @@ values ('listing-images', 'listing-images', true, 10485760, array['image/jpeg','
 on conflict (id) do update set public=true, file_size_limit=10485760,
   allowed_mime_types=array['image/jpeg','image/png','image/webp','image/gif'];
 
-drop policy if exists "Public can view listing images" on storage.objects;
-create policy "Public can view listing images" on storage.objects for select using (bucket_id='listing-images');
 drop policy if exists "Authenticated users manage listing images" on storage.objects;
-create policy "Authenticated users manage listing images" on storage.objects for all to authenticated
+drop policy if exists "Authenticated users upload listing images" on storage.objects;
+drop policy if exists "Authenticated users update listing images" on storage.objects;
+drop policy if exists "Authenticated users delete listing images" on storage.objects;
+-- Public buckets serve images through their public URL without SELECT policies.
+-- Keep object listing private; grant only the writes the app needs.
+create policy "Authenticated users upload listing images" on storage.objects for insert to authenticated
+  with check (bucket_id='listing-images');
+create policy "Authenticated users update listing images" on storage.objects for update to authenticated
   using (bucket_id='listing-images') with check (bucket_id='listing-images');
+create policy "Authenticated users delete listing images" on storage.objects for delete to authenticated
+  using (bucket_id='listing-images');
 drop policy if exists "Anyone can upload listing images" on storage.objects;
 create policy "Anyone can upload listing images" on storage.objects for insert to anon
   with check (bucket_id='listing-images');

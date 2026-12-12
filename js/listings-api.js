@@ -49,12 +49,16 @@
   window.ListingsAPI = {
     async list() {
       var rows = check(await client().from(TABLE).select("*").order("created_at", { ascending:false }));
-      var session = await client().auth.getSession();
-      if (session.data.session) {
-        var privateRows = check(await client().from("listing_private").select("listing_id,source,note"));
-        var privateById = {};
-        privateRows.forEach(function (item) { privateById[item.listing_id] = item; });
-        rows.forEach(function (row) { var item=privateById[row.id]; if(item){row.private_source=item.source;row.private_note=item.note;} });
+      try {
+        var session = await client().auth.getSession();
+        if (session.data.session) {
+          var privateRows = check(await client().from("listing_private").select("listing_id,source,note"));
+          var privateById = {};
+          privateRows.forEach(function (item) { privateById[item.listing_id] = item; });
+          rows.forEach(function (row) { var item=privateById[row.id]; if(item){row.private_source=item.source;row.private_note=item.note;} });
+        }
+      } catch (err) {
+        console.warn("Không tải được ghi chú nội bộ; vẫn hiển thị danh sách căn công khai.", err);
       }
       return rows.map(appRow);
     },
