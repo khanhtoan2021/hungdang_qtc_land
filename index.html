@@ -241,6 +241,7 @@ footer{margin-top:34px;color:var(--ink2);font-size:.82rem;text-align:center}
     </div>
     <div class="cta-row">
       <button class="btn primary" id="btnAddTop" type="button">＋ Thêm căn mới</button>
+      <button class="btn" id="btnCustTop" type="button">Danh sách khách hàng</button>
     </div>
   </div>
 </header>
@@ -344,7 +345,7 @@ footer{margin-top:34px;color:var(--ink2);font-size:.82rem;text-align:center}
   </section>
 
   <!-- Khách hàng (khu vực riêng) -->
-  <section class="block" aria-label="Danh sách khách hàng" hidden>
+  <section class="block" aria-label="Danh sách khách hàng">
     <div class="card">
       <button class="btn ghost" id="btnCust" type="button" aria-expanded="false" style="width:100%;justify-content:space-between;padding:14px 16px;font-size:1rem">
         <span style="display:inline-flex;gap:9px;align-items:center">
@@ -797,13 +798,21 @@ $("#custForm").addEventListener("submit",async function(e){
 });
 $("#cuCancel").addEventListener("click",function(){ $("#custForm").reset(); $("#cuId").value=""; $("#cuSubmit").textContent="Thêm khách"; this.hidden=true; });
 $("#cuSearch").addEventListener("input",renderCustomers);
-function toggleCust(force){
+var customersLoaded=false;
+async function toggleCust(force){
   var p=$("#custPanel"), open = typeof force==="boolean"? force : !p.classList.contains("open");
   p.classList.toggle("open",open); $("#btnCust").setAttribute("aria-expanded",open);
   $("#custChevron").textContent=open?"▴":"▾";
-  if(open) renderCustomers();
+  if(open){
+    if(!customersLoaded){
+      try { customers=await ListingsAPI.listCustomers(); customersLoaded=true; }
+      catch(err){ toast(err.message || "Không tải được danh sách khách hàng"); }
+    }
+    renderCustomers();
+  }
 }
 $("#btnCust").addEventListener("click",function(){ toggleCust(); });
+$("#btnCustTop").addEventListener("click",function(){ toggleCust(true); $("#btnCust").scrollIntoView({behavior:"smooth",block:"center"}); });
 
 /* ================= Trình xem ảnh ================= */
 var viewer={ images:[], idx:0, scale:1, tx:0, ty:0, listing:null };
