@@ -7,12 +7,6 @@
     return window.supabaseClient;
   }
   function check(result) { if (result.error) throw result.error; return result.data; }
-  async function requireUser() {
-    var result = await client().auth.getSession();
-    if (result.error) throw result.error;
-    if (!result.data.session) throw new Error("Vui lòng đăng nhập tài khoản quản trị Supabase trước khi thêm hoặc sửa căn.");
-    return result.data.session.user;
-  }
   async function uploadFiles(files, existing) {
     var paths = existing.slice();
     for (var p = 0; p < paths.length; p++) {
@@ -59,55 +53,39 @@
   window.ListingsAPI = {
     async list() {
       var rows = check(await client().from(TABLE).select("*").order("created_at", { ascending:false }));
-      try {
-        var session = await client().auth.getSession();
-        if (session.data.session) {
-          var privateRows = check(await client().from("listing_private").select("listing_id,source,note"));
-          var privateById = {};
-          privateRows.forEach(function (item) { privateById[item.listing_id] = item; });
-          rows.forEach(function (row) { var item=privateById[row.id]; if(item){row.private_source=item.source;row.private_note=item.note;} });
-        }
-      } catch (err) {
-        console.warn("Không tải được ghi chú nội bộ; vẫn hiển thị danh sách căn công khai.", err);
-      }
+      var privateRows = check(await client().from("listing_private").select("listing_id,source,note"));
+      var privateById = {};
+      privateRows.forEach(function (item) { privateById[item.listing_id] = item; });
+      rows.forEach(function (row) { var item=privateById[row.id]; if(item){row.private_source=item.source;row.private_note=item.note;} });
       return rows.map(appRow);
     },
     async save(data, id, files, oldPaths) {
-      if (id) await requireUser();
       var paths = await uploadFiles(files || [], oldPaths || []);
       var row = dbRow(data, paths);
       var saved;
       if (id) saved=check(await client().from(TABLE).update(row).eq("id", id).select().single());
       else { delete row.created_at; saved=check(await client().from(TABLE).insert(row).select().single()); }
-      var session = await client().auth.getSession();
-      if (session.data.session) {
-        check(await client().from("listing_private").upsert({listing_id:saved.id,source:data.source,note:data.note},{onConflict:"listing_id"}));
-        saved.private_source=data.source; saved.private_note=data.note;
-      }
+      check(await client().from("listing_private").upsert({listing_id:saved.id,source:data.source || "",note:data.note || ""},{onConflict:"listing_id"}));
+      saved.private_source=data.source || ""; saved.private_note=data.note || "";
       return appRow(saved);
     },
     async remove(id) {
-      await requireUser();
       var row = check(await client().from(TABLE).select("images").eq("id", id).single());
       check(await client().from(TABLE).delete().eq("id", id));
       if (row.images && row.images.length) await client().storage.from(BUCKET).remove(row.images);
     },
     async setStatus(id, status) {
-      await requireUser();
       check(await client().from(TABLE).update({status:status}).eq("id", id));
     },
     async listCustomers() {
-      await requireUser();
       return check(await client().from("customers").select("*").order("created_at", {ascending:false}));
     },
     async saveCustomer(data, id) {
-      await requireUser();
       var row={name:data.name, phone:data.phone, note:data.note};
       return id ? check(await client().from("customers").update(row).eq("id",id).select().single())
         : check(await client().from("customers").insert(row).select().single());
     },
     async removeCustomer(id) {
-      await requireUser();
       check(await client().from("customers").delete().eq("id",id));
     }
   };

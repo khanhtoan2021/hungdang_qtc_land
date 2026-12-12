@@ -58,18 +58,22 @@ alter table public.listings enable row level security;
 drop policy if exists "Public can read listings" on public.listings;
 create policy "Public can read listings" on public.listings for select using (true);
 drop policy if exists "Authenticated users manage listings" on public.listings;
-create policy "Authenticated users manage listings" on public.listings for all to authenticated using (true) with check (true);
 drop policy if exists "Anyone can add listings" on public.listings;
-create policy "Anyone can add listings" on public.listings for insert to anon with check (true);
-grant select, insert on table public.listings to anon;
+drop policy if exists "Anyone can manage listings" on public.listings;
+create policy "Anyone can manage listings" on public.listings for all to anon using (true) with check (true);
+grant select, insert, update, delete on table public.listings to anon;
 
 alter table public.customers enable row level security;
 drop policy if exists "Authenticated users manage customers" on public.customers;
-create policy "Authenticated users manage customers" on public.customers for all to authenticated using (true) with check (true);
+drop policy if exists "Anyone can manage customers" on public.customers;
+create policy "Anyone can manage customers" on public.customers for all to anon using (true) with check (true);
+grant select, insert, update, delete on table public.customers to anon;
 
 alter table public.listing_private enable row level security;
 drop policy if exists "Authenticated users manage listing private fields" on public.listing_private;
-create policy "Authenticated users manage listing private fields" on public.listing_private for all to authenticated using (true) with check (true);
+drop policy if exists "Anyone can manage listing private fields" on public.listing_private;
+create policy "Anyone can manage listing private fields" on public.listing_private for all to anon using (true) with check (true);
+grant select, insert, update, delete on table public.listing_private to anon;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('listing-images', 'listing-images', true, 10485760, array['image/jpeg','image/png','image/webp','image/gif'])
@@ -91,3 +95,9 @@ create policy "Authenticated users delete listing images" on storage.objects for
 drop policy if exists "Anyone can upload listing images" on storage.objects;
 create policy "Anyone can upload listing images" on storage.objects for insert to anon
   with check (bucket_id='listing-images');
+drop policy if exists "Anyone can update listing images" on storage.objects;
+create policy "Anyone can update listing images" on storage.objects for update to anon
+  using (bucket_id='listing-images') with check (bucket_id='listing-images');
+drop policy if exists "Anyone can delete listing images" on storage.objects;
+create policy "Anyone can delete listing images" on storage.objects for delete to anon
+  using (bucket_id='listing-images');

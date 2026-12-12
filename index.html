@@ -690,7 +690,13 @@ function renderDetail(){
   if(all) all.addEventListener("click",function(){ downloadAll(l, all); });
   document.querySelectorAll("[data-status]").forEach(function(b){ b.addEventListener("click",async function(){
     var status=b.getAttribute("data-status");
-    try { if(!l.demo) await ListingsAPI.setStatus(l.id,status); l.status=status; renderDetail(); renderList(); renderWardChips(); toast("Đã chuyển trạng thái: "+STATUS[status]); }
+    try {
+      if(l.demo){
+        var saved=await ListingsAPI.save(Object.assign({},l,{status:status,demoSourceId:String(l.id)}),null,[],l.imagePaths||l.images||[]);
+        listings=listings.filter(function(item){return item.id!==l.id;}); listings.unshift(saved); detailId=saved.id;
+      } else { await ListingsAPI.setStatus(l.id,status); l.status=status; }
+      renderDetail(); renderList(); renderWardChips(); toast("Đã chuyển trạng thái: "+STATUS[status]);
+    }
     catch(err){ toast(err.message || "Không cập nhật được trạng thái"); }
   }); });
   $("#dCalc").addEventListener("click",function(){
