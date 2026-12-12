@@ -411,7 +411,9 @@ footer{margin-top:34px;color:var(--ink2);font-size:.82rem;text-align:center}
           <div class="field"><label for="pDir">Hướng</label><select id="pDir"><option value="">— Chưa rõ —</option><option>Đông</option><option>Tây</option><option>Nam</option><option>Bắc</option><option>Đông Nam</option><option>Đông Bắc</option><option>Tây Nam</option><option>Tây Bắc</option></select></div>
           <div class="field"><label for="pLegal">Pháp lý</label><select id="pLegal"><option>Sổ đỏ chính chủ</option><option>Sổ hồng</option><option>Đang chờ sổ</option><option>Giấy tay</option></select></div>
           <div class="field"><label for="pStatus">Trạng thái</label><select id="pStatus"><option value="dangban">Đang bán</option><option value="dacoc">Đã cọc</option><option value="daban">Đã bán</option><option value="tamngung">Tạm ngưng</option></select></div>
+          <div class="field"><label for="pSource">Nguồn hàng / chủ nhà</label><input class="txtin" id="pSource" placeholder="VD: Chính chủ gửi, SĐT…" /></div>
           <div class="field full"><label for="pDesc">Mô tả đăng tin</label><textarea class="txtin" id="pDesc" placeholder="Vị trí, tiện ích xung quanh, nội thất, điểm mạnh của căn…"></textarea></div>
+          <div class="field full"><label for="pNote">Ghi chú nội bộ</label><textarea class="txtin" id="pNote" style="min-height:64px" placeholder="Giá chốt, hoa hồng, lưu ý khi dẫn khách…"></textarea></div>
           <div class="field full">
             <label for="pFiles">Hình ảnh căn nhà (ảnh đầu tiên là ảnh bìa)</label>
             <input class="txtin" id="pFiles" type="file" accept="image/*" multiple />
@@ -670,11 +672,12 @@ function renderDetail(){
     '<h3 class="d-title">'+esc(l.title)+(l.demo?' <span class="badge demo" style="vertical-align:middle">CĂN MẪU — MINH HOẠ</span>':"")+"</h3>"+
     '<p class="d-addr">'+esc(l.address||"")+" · Phường "+esc(l.ward)+", Đà Nẵng</p>"+
     '<div class="specgrid">'+cells.map(function(c){return '<div class="cell"><span>'+c[0]+"</span><b>"+esc(c[1])+"</b></div>";}).join("")+"</div>"+
-
+    '<h3 style="margin-top:20px;font-size:1.02rem">Cập nhật trạng thái</h3>'+ 
+    '<div class="statusrow">'+Object.keys(STATUS).map(function(k){return '<button type="button" class="chip'+(l.status===k?" on-"+k+" on":"")+'" data-status="'+k+'">'+(k==="dangban"&&isNew(l)?"NEW · ":"")+STATUS[k]+"</button>";}).join("")+"</div>"+
     (l.desc? '<h3 style="margin-top:20px;font-size:1.02rem">Mô tả</h3><p class="desc">'+esc(l.desc)+"</p>":"")+
     (l.source? '<h3 style="margin-top:20px;font-size:1.02rem">Nguồn hàng</h3><p class="desc">'+esc(l.source)+"</p>":"")+
-    (l.note? '<h3 style="margin-top:20px;font-size:1.02rem">Ghi chú nội bộ</h3><p class="desc">'+esc(l.note)+"</p>":"")+
-    "";
+    (l.note? '<h3 style="margin-top:20px;font-size:1.02rem">Ghi chú nội bộ</h3><p class="desc">'+esc(l.note)+"</p>":"")+ 
+    '<div class="d-actions" style="margin-top:22px"><button class="btn primary" type="button" id="dEdit">Sửa căn này</button><button class="btn danger" type="button" id="dDelete">Xoá căn này</button></div>';
 
   var cov=$("#dCover");
   if(cov){ cov.addEventListener("click",function(){ openViewer(l.images, detailImgIdx, l); });
@@ -685,10 +688,25 @@ function renderDetail(){
   var one=$("#dDlOne"), all=$("#dDlAll");
   if(one) one.addEventListener("click",function(){ downloadOne(l.images[detailImgIdx], fileNameFor(l,detailImgIdx)); toast("Đang tải ảnh "+(detailImgIdx+1)); });
   if(all) all.addEventListener("click",function(){ downloadAll(l, all); });
+  document.querySelectorAll("[data-status]").forEach(function(b){ b.addEventListener("click",async function(){
+    var status=b.getAttribute("data-status");
+    try { if(!l.demo) await ListingsAPI.setStatus(l.id,status); l.status=status; renderDetail(); renderList(); renderWardChips(); toast("Đã chuyển trạng thái: "+STATUS[status]); }
+    catch(err){ toast(err.message || "Không cập nhật được trạng thái"); }
+  }); });
   $("#dCalc").addEventListener("click",function(){
     $("#cPrice").value=l.price; $("#cArea").value=l.area; $("#cFloors").value=l.floors||1;
     calc(); closeDetail();
     document.querySelector('[aria-label="Tính giá xây dựng và giá đất"]').scrollIntoView({behavior:"smooth"});
+  });
+  $("#dEdit").addEventListener("click",function(){ closeDetail(); openForm(l); });
+  $("#dDelete").addEventListener("click",async function(){
+    if(window.__confirmDelete===l.id){
+      try { if(!l.demo) await ListingsAPI.remove(l.id); listings=listings.filter(function(x){return x.id!==l.id;}); window.__confirmDelete=null; closeDetail(); renderList(); renderWardChips(); toast("Đã xoá căn khỏi kho"); }
+      catch(err){ toast(err.message || "Không xoá được căn"); }
+    } else {
+      window.__confirmDelete=l.id; this.textContent="Bấm lần nữa để xoá hẳn"; var btn=this;
+      setTimeout(function(){ if(window.__confirmDelete===l.id){ window.__confirmDelete=null; btn.textContent="Xoá căn này"; } },3000);
+    }
   });
 }
 
@@ -716,7 +734,7 @@ function openForm(l){
     $("#pPrice").value=l.price; $("#pArea").value=l.area; $("#pFront").value=l.frontage||"";
     $("#pFloors").value=l.floors||""; $("#pBed").value=l.bed||""; $("#pBath").value=l.bath||"";
     $("#pDir").value=l.dir||""; $("#pLegal").value=l.legal; $("#pStatus").value=l.status;
-    $("#pDesc").value=l.desc||"";
+    $("#pSource").value=l.source||""; $("#pDesc").value=l.desc||""; $("#pNote").value=l.note||"";
   }
   renderUPrev();
   $("#formSheet").classList.add("open"); document.body.style.overflow="hidden";
@@ -741,7 +759,7 @@ $("#propForm").addEventListener("submit",async function(e){
     frontage:parseFloat($("#pFront").value)||0, floors:parseInt($("#pFloors").value,10)||0,
     bed:parseInt($("#pBed").value,10)||0, bath:parseInt($("#pBath").value,10)||0,
     dir:$("#pDir").value, legal:$("#pLegal").value, status:$("#pStatus").value,
-    desc:$("#pDesc").value.trim(),
+    source:$("#pSource").value.trim(), desc:$("#pDesc").value.trim(), note:$("#pNote").value.trim(),
     images:formImages.slice(), demoSourceId:editingDemo?String(original.id):(original && original.demoSourceId || null) };
   if(!data.title || data.price<=0 || data.area<=0){ toast("Vui lòng nhập tiêu đề, giá và diện tích hợp lệ"); return; }
   var submit=$("#pSubmit"), oldText=submit.textContent;
