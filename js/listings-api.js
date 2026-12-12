@@ -59,14 +59,17 @@
       return rows.map(appRow);
     },
     async save(data, id, files, oldPaths) {
-      await requireUser();
+      if (id) await requireUser();
       var paths = await uploadFiles(files || [], oldPaths || []);
       var row = dbRow(data, paths);
       var saved;
       if (id) saved=check(await client().from(TABLE).update(row).eq("id", id).select().single());
       else { delete row.created_at; saved=check(await client().from(TABLE).insert(row).select().single()); }
-      check(await client().from("listing_private").upsert({listing_id:saved.id,source:data.source,note:data.note},{onConflict:"listing_id"}));
-      saved.private_source=data.source; saved.private_note=data.note;
+      var session = await client().auth.getSession();
+      if (session.data.session) {
+        check(await client().from("listing_private").upsert({listing_id:saved.id,source:data.source,note:data.note},{onConflict:"listing_id"}));
+        saved.private_source=data.source; saved.private_note=data.note;
+      }
       return appRow(saved);
     },
     async remove(id) {

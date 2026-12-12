@@ -54,6 +54,9 @@ drop policy if exists "Public can read listings" on public.listings;
 create policy "Public can read listings" on public.listings for select using (true);
 drop policy if exists "Authenticated users manage listings" on public.listings;
 create policy "Authenticated users manage listings" on public.listings for all to authenticated using (true) with check (true);
+drop policy if exists "Anyone can add listings" on public.listings;
+create policy "Anyone can add listings" on public.listings for insert to anon with check (true);
+grant select, insert on table public.listings to anon;
 
 alter table public.customers enable row level security;
 drop policy if exists "Authenticated users manage customers" on public.customers;
@@ -73,3 +76,6 @@ create policy "Public can view listing images" on storage.objects for select usi
 drop policy if exists "Authenticated users manage listing images" on storage.objects;
 create policy "Authenticated users manage listing images" on storage.objects for all to authenticated
   using (bucket_id='listing-images') with check (bucket_id='listing-images');
+drop policy if exists "Anyone can upload listing images" on storage.objects;
+create policy "Anyone can upload listing images" on storage.objects for insert to anon
+  with check (bucket_id='listing-images');

@@ -5,9 +5,9 @@
 Trong Supabase Dashboard, mở **SQL Editor**, dán và chạy toàn bộ `supabase/schema.sql`.
 Script tạo bảng `listings`, các bảng riêng tư `listing_private` và `customers`, bucket ảnh `listing-images` và các chính sách RLS.
 
-## 2. Tạo tài khoản quản trị
+## 2. Quyền truy cập cho bản demo
 
-Trong **Authentication → Users**, tạo tài khoản cho người quản trị. Tắt public sign-ups trong **Authentication → Settings** để khách truy cập không tự tạo tài khoản. Khách truy cập vẫn đọc được danh sách nhà và ảnh; chỉ người đăng nhập mới được thêm/sửa/xóa nhà, đổi trạng thái và xem/quản lý khách hàng.
+Không cần tạo tài khoản quản trị. Ứng dụng cho phép khách chưa đăng nhập đọc danh sách và thêm tin nhà mới, kể cả tải ảnh lên bucket. Hãy chạy lại toàn bộ supabase/schema.sql trong SQL Editor để áp dụng policy mới. Vì quyền thêm tin được mở công khai, bất kỳ ai biết địa chỉ website đều có thể gửi tin; không dùng cấu hình này cho dữ liệu nhạy cảm hoặc website cần chống spam.
 
 ## 3. Cấu hình ứng dụng
 
@@ -19,7 +19,7 @@ Mở `js/supabase-config.js`, thay `url` và `anonKey` bằng **Project URL** v�
 
 ## Cách lưu dữ liệu
 
-- Thông tin công khai mỗi căn nằm trong `public.listings`; nguồn hàng và ghi chú nội bộ nằm trong `public.listing_private`. Cột `images` là danh sách đường dẫn file, không chứa Base64.
+- Thông tin công khai mỗi căn nằm trong `public.listings`; nguồn hàng và ghi chú nội bộ nằm trong `public.listing_private`. Khách chưa đăng nhập chỉ có thể thêm căn mới; sửa/xóa và đổi trạng thái vẫn yêu cầu đăng nhập.
 - Ảnh được upload lên bucket `listing-images`, giới hạn 10 MB mỗi ảnh và chấp nhận JPEG, PNG, WebP, GIF.
 - Danh sách khách nằm trong `public.customers` và chỉ tài khoản đăng nhập đọc được.
 - Khi mở/refresh trang, app tải căn từ Supabase; bộ lọc hiện tại tiếp tục chạy trên trình duyệt. Các căn mẫu cài sẵn trong HTML vẫn được đánh dấu minh họa và không ghi lên database.
