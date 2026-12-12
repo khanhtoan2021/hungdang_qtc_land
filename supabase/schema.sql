@@ -4,6 +4,7 @@ create extension if not exists pgcrypto;
 
 create table if not exists public.listings (
   id uuid primary key default gen_random_uuid(),
+  demo_source_id text,
   title text not null,
   ward text not null,
   type text not null default 'Nhà mặt tiền',
@@ -21,6 +22,10 @@ create table if not exists public.listings (
   images text[] not null default '{}',
   created_at timestamptz not null default now()
 );
+
+alter table public.listings add column if not exists demo_source_id text;
+create unique index if not exists listings_demo_source_id_key
+  on public.listings (demo_source_id) where demo_source_id is not null;
 
 create table if not exists public.customers (
   id uuid primary key default gen_random_uuid(),

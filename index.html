@@ -286,8 +286,8 @@ footer{margin-top:34px;color:var(--ink2);font-size:.82rem;text-align:center}
             <span class="range-val" id="areaVal"></span>
             <div class="dual" id="dualArea">
               <div class="track"></div><div class="fill"></div>
-              <input type="range" id="areaMin" min="10" max="1000" step="5" value="10" aria-label="Diện tích nhỏ nhất (m²)" />
-              <input type="range" id="areaMax" min="10" max="1000" step="5" value="1000" aria-label="Diện tích lớn nhất (m²)" />
+              <input type="range" id="areaMin" min="1" max="1000" step="1" value="1" aria-label="Diện tích nhỏ nhất (m²)" />
+              <input type="range" id="areaMax" min="1" max="1000" step="1" value="1000" aria-label="Diện tích lớn nhất (m²)" />
             </div>
           </div>
           <div class="fgroup">
@@ -486,8 +486,8 @@ listings.forEach(function(l){ l.demo=true; });
 var customers = [];
 var nextId = 100, nextCustId = 1;
 var filters = { q:"", ward:"", type:"", bed:0, status:"", sort:"newest",
-  priceMin:1, priceMax:100, areaMin:10, areaMax:1000, frontMin:1, frontMax:50 };
-var PRICE_ABS={min:1,max:100}, AREA_ABS={min:10,max:1000}, FRONT_ABS={min:1,max:50};
+  priceMin:1, priceMax:100, areaMin:1, areaMax:1000, frontMin:1, frontMax:50 };
+var PRICE_ABS={min:1,max:100}, AREA_ABS={min:1,max:1000}, FRONT_ABS={min:1,max:50};
 
 /* ================= Tiện ích ================= */
 function $(s){ return document.querySelector(s); }
@@ -510,7 +510,9 @@ async function checkSupabaseConnection(){
   button.disabled=true; button.textContent="Đang kết nối…";
   try {
     var remote=await ListingsAPI.list();
-    listings=listings.filter(function(l){return l.demo;}).concat(remote);
+    var overriddenDemos={};
+    remote.forEach(function(l){ if(l.demoSourceId) overriddenDemos[l.demoSourceId]=true; });
+    listings=listings.filter(function(l){return l.demo && !overriddenDemos[String(l.id)];}).concat(remote);
     renderList(); renderWardChips();
     $("#dbAlert").classList.remove("open");
   } catch(err){ console.error("Supabase connection check failed:",err); showDbError(err); }
@@ -732,19 +734,21 @@ $("#btnAddUrl").addEventListener("click",function(){
 $("#propForm").addEventListener("submit",async function(e){
   e.preventDefault();
   var id=$("#pId").value;
+  var original=id ? listings.find(function(x){return String(x.id)===String(id);}) : null;
+  var editingDemo=!!(original && original.demo);
   var data={ title:$("#pTitle").value.trim(), ward:$("#pWard").value, type:$("#pType").value,
     address:$("#pAddr").value.trim(), price:parseFloat($("#pPrice").value)||0, area:parseFloat($("#pArea").value)||0,
     frontage:parseFloat($("#pFront").value)||0, floors:parseInt($("#pFloors").value,10)||0,
     bed:parseInt($("#pBed").value,10)||0, bath:parseInt($("#pBath").value,10)||0,
     dir:$("#pDir").value, legal:$("#pLegal").value, status:$("#pStatus").value,
     desc:$("#pDesc").value.trim(),
-    images:formImages.slice() };
+    images:formImages.slice(), demoSourceId:editingDemo?String(original.id):(original && original.demoSourceId || null) };
   if(!data.title || data.price<=0 || data.area<=0){ toast("Vui lòng nhập tiêu đề, giá và diện tích hợp lệ"); return; }
   var submit=$("#pSubmit"), oldText=submit.textContent;
   try {
     submit.disabled=true; submit.textContent="Đang lưu…";
-    var saved=await ListingsAPI.save(data,id||null,formImages.filter(function(x){return x.file;}).map(function(x){return x.file;}),formImages.filter(function(x){return x.path;}).map(function(x){return x.path;}));
-    if(id){ listings=listings.map(function(x){return x.id===id?saved:x;}); toast("Đã cập nhật căn nhà"); }
+    var saved=await ListingsAPI.save(data,editingDemo?null:(id||null),formImages.filter(function(x){return x.file;}).map(function(x){return x.file;}),formImages.filter(function(x){return !x.file;}).map(function(x){return x.path||x.src;}));
+    if(id){ listings=listings.filter(function(x){return String(x.id)!==String(id); }); listings.unshift(saved); toast(editingDemo?"Đã lưu căn mẫu thành dữ liệu thật":"Đã cập nhật căn nhà"); }
     else { listings.unshift(saved); toast("Đã thêm căn mới vào kho — nhãn NEW trong 2 ngày đầu"); }
     closeForm(); renderList(); renderWardChips();
   } catch(err) { toast(err.message || "Không lưu được dữ liệu lên Supabase"); }
@@ -910,10 +914,10 @@ $("#fBed").addEventListener("change",function(){ filters.bed=parseInt(this.value
 $("#fStatus").addEventListener("change",function(){ filters.status=this.value; renderList(); });
 $("#fSort").addEventListener("change",function(){ filters.sort=this.value; renderList(); });
 dualPrice=setupDual("dualPrice","priceMin","priceMax","priceVal",{min:1,max:100},fmtPrice,function(a,b){ filters.priceMin=a; filters.priceMax=b; renderList(); });
-dualArea=setupDual("dualArea","areaMin","areaMax","areaVal",{min:10,max:1000},fmtArea,function(a,b){ filters.areaMin=a; filters.areaMax=b; renderList(); });
+dualArea=setupDual("dualArea","areaMin","areaMax","areaVal",{min:1,max:1000},fmtArea,function(a,b){ filters.areaMin=a; filters.areaMax=b; renderList(); });
 dualFront=setupDual("dualFront","frontMin","frontMax","frontVal",{min:1,max:50},fmtFront,function(a,b){ filters.frontMin=a; filters.frontMax=b; renderList(); });
 $("#btnReset").addEventListener("click",function(){
-  filters={ q:"", ward:"", type:"", bed:0, status:"", sort:"newest", priceMin:1, priceMax:100, areaMin:10, areaMax:1000, frontMin:1, frontMax:50 };
+  filters={ q:"", ward:"", type:"", bed:0, status:"", sort:"newest", priceMin:1, priceMax:100, areaMin:1, areaMax:1000, frontMin:1, frontMax:50 };
   $("#q").value=""; $("#fType").value=""; $("#fBed").value="0"; $("#fStatus").value=""; $("#fSort").value="newest";
   dualPrice.reset(); dualArea.reset(); dualFront.reset();
   renderWardChips(); renderList(); toast("Đã xoá toàn bộ bộ lọc");

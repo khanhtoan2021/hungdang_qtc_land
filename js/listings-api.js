@@ -15,6 +15,15 @@
   }
   async function uploadFiles(files, existing) {
     var paths = existing.slice();
+    for (var p = 0; p < paths.length; p++) {
+      if (paths[p].indexOf("data:") !== 0) continue;
+      var response = await fetch(paths[p]);
+      var blob = await response.blob();
+      var dataExt = (blob.type.split("/")[1] || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      var dataPath = crypto.randomUUID() + "." + dataExt;
+      check(await client().storage.from(BUCKET).upload(dataPath, blob, { contentType: blob.type || "image/jpeg", upsert: false }));
+      paths[p] = dataPath;
+    }
     for (var i = 0; i < files.length; i++) {
       var file = files[i];
       var ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
@@ -26,7 +35,7 @@
   }
   function publicImages(paths) {
     return paths.map(function (path) {
-      return path.indexOf("http://") === 0 || path.indexOf("https://") === 0
+      return path.indexOf("http://") === 0 || path.indexOf("https://") === 0 || path.indexOf("data:") === 0
         ? path : client().storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
     });
   }
@@ -35,6 +44,7 @@
       title:data.title, ward:data.ward, type:data.type, address:data.address, price:data.price, area:data.area,
       frontage:data.frontage, floors:data.floors, bed:data.bed, bath:data.bath, dir:data.dir, legal:data.legal,
       status:data.status, description:data.desc, images:paths,
+      demo_source_id:data.demoSourceId || null,
       created_at:data.createdAt ? new Date(data.createdAt).toISOString() : undefined
     };
   }
@@ -44,7 +54,7 @@
       bath:Number(row.bath || 0), dir:row.dir || "", legal:row.legal || "", status:row.status,
       desc:row.description || "", note:row.private_note || "", source:row.private_source || "",
       images:publicImages(row.images || []), imagePaths:row.images || [],
-      createdAt:new Date(row.created_at).getTime(), demo:false };
+      createdAt:new Date(row.created_at).getTime(), demo:false, demoSourceId:row.demo_source_id || null };
   }
   window.ListingsAPI = {
     async list() {
